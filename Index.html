@@ -1,0 +1,1658 @@
+<!DOCTYPE html>
+<html lang="es" class=""> <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Gestión de Graduaciones</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+    <style>
+        /* Fuente principal */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6; /* bg-gray-100 */
+            color: #1f2937; /* text-gray-800 */
+        }
+        
+        .dark body {
+            background-color: #030712; /* bg-gray-950 */
+            color: #f9fafb; /* text-gray-50 */
+        }
+
+        /* Ocultar scrollbars en webkit (Chrome, Safari) */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none; /* IE y Edge */
+            scrollbar-width: none; /* Firefox */
+        }
+
+        /* Animaciones suaves */
+        .fade-in {
+            animation: fadeIn 0.5s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Estilos para el resultado del escáner */
+        #scan-result-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            transition: all 0.3s ease;
+        }
+        #scan-result-overlay.success {
+            background-color: rgba(74, 222, 128, 0.9); /* green-400 */
+        }
+        #scan-result-overlay.error {
+            background-color: rgba(248, 113, 113, 0.9); /* red-400 */
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <div id="app-container">
+        </div>
+
+    <template id="template-auth">
+        <div class="flex items-center justify-center min-h-screen bg-gray-100 dark:bg-gray-900">
+            <div class="w-full max-w-md p-8 space-y-6 bg-white dark:bg-gray-800 shadow-xl rounded-2xl fade-in">
+                
+                <form id="form-login" class="space-y-6">
+                    <h2 class="text-2xl font-bold text-center text-gray-800 dark:text-white">Acceso de Administrador</h2>
+                    <div>
+                        <label for="login-user" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Usuario</label>
+                        <input id="login-user" type="text" required class="w-full px-4 py-2 mt-1 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white" value="Cordinacion">
+                    </div>
+                    <div>
+                        <label for="login-password" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Contraseña</label>
+                        <input id="login-password" type="password" required class="w-full px-4 py-2 mt-1 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white" value="cethi12345">
+                    </div>
+                    <button type="submit" class="w-full px-4 py-2 font-semibold text-white bg-indigo-600 rounded-lg shadow-md hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition-all duration-300">
+                        Acceder
+                    </button>
+                    <p id="auth-error" class="text-sm text-center text-red-600"></p>
+                </form>
+
+            </div>
+        </div>
+    </template>
+
+    <template id="template-app">
+        <div class="flex h-screen">
+            <aside class="fixed top-0 left-0 z-20 flex-col h-full overflow-y-auto bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-r-gray-700 shadow-lg no-scrollbar w-64 transition-transform duration-300 ease-in-out hidden md:flex" id="sidebar">
+                <div class="flex items-center justify-center h-20 px-6 border-b dark:border-b-gray-700">
+                    <h1 class="text-2xl font-bold text-indigo-600 dark:text-indigo-400">Gestor CETHI</h1>
+                </div>
+                <nav class="flex-1 px-4 py-6 space-y-2">
+                    <a href="#dashboard" class="nav-link group flex items-center px-4 py-3 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-indigo-50 dark:hover:bg-gray-700 dark:hover:text-white hover:text-indigo-600">
+                        <svg class="w-6 h-6 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path></svg>
+                        Dashboard
+                    </a>
+                    <a href="#events" class="nav-link group flex items-center px-4 py-3 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-indigo-50 dark:hover:bg-gray-700 dark:hover:text-white hover:text-indigo-600">
+                        <svg class="w-6 h-6 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                        Eventos
+                    </a>
+                    <a href="#courses" class="nav-link group flex items-center px-4 py-3 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-indigo-50 dark:hover:bg-gray-700 dark:hover:text-white hover:text-indigo-600">
+                        <svg class="w-6 h-6 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v11.494m-6.75-8.994v6.494m13.5-6.494v6.494M4.5 10.253h15M4.5 13.747h15M3 19h18"></path></svg>
+                        Cursos
+                    </a>
+                    <a href="#students" class="nav-link group flex items-center px-4 py-3 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-indigo-50 dark:hover:bg-gray-700 dark:hover:text-white hover:text-indigo-600">
+                        <svg class="w-6 h-6 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-2.29l-1.144 1.144a3 3 0 00-4.244 0L10.11 15.71a3 3 0 00-5.356 2.29V20h5m10-14v-2a3 3 0 00-5.356-2.29l-1.144 1.144a3 3 0 00-4.244 0L10.11 4.29a3 3 0 00-5.356 2.29V8h5"></path></svg>
+                        Estudiantes
+                    </a>
+                    <a href="#register-attendee" class="nav-link group flex items-center px-4 py-3 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-indigo-50 dark:hover:bg-gray-700 dark:hover:text-white hover:text-indigo-600">
+                        <svg class="w-6 h-6 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
+                        Inscribir
+                    </a>
+                    <a href="#scan" class="nav-link group flex items-center px-4 py-3 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-indigo-50 dark:hover:bg-gray-700 dark:hover:text-white hover:text-indigo-600">
+                        <svg class="w-6 h-6 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                        Escanear QR
+                    </a>
+                </nav>
+                
+                <div class="px-4 py-4 border-t dark:border-t-gray-700">
+                     <button id="theme-toggle" class="group flex items-center w-full px-4 py-3 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 dark:hover:text-white">
+                        <svg id="theme-toggle-dark-icon" class="w-6 h-6 mr-3 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path></svg>
+                        <svg id="theme-toggle-light-icon" class="w-6 h-6 mr-3 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m-6.364-2.364l.707.707M17.657 6.343l.707.707m-12.02 9.9l.707-.707M18.364 5.636l.707-.707M3 12h1m16 0h1M4.636 4.636l.707.707M19.071 19.071l.707.707M4.929 19.071l-.707.707M19.778 4.929l-.707.707"></path></svg>
+                        <span id="theme-toggle-text">Modo Oscuro</span>
+                    </button>
+                    <button id="logout-button" class="group flex items-center w-full px-4 py-3 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/30 dark:hover:text-white hover:text-red-600">
+                        <svg class="w-6 h-6 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
+                        Cerrar Sesión
+                    </button>
+                </div>
+                
+                <div class="px-4 py-4 border-t dark:border-t-gray-700 mt-auto">
+                    <p class="text-xs text-center text-gray-500 dark:text-gray-400">
+                        Creado por Ing. Janiel Sena
+                        <br>▼・ᴗ・▼
+                    </p>
+                </div>
+            </aside>
+
+            <main class="flex-1 overflow-y-auto bg-gray-100 dark:bg-gray-900 md:ml-64 pb-20 md:pb-0">
+                <header class="sticky top-0 z-10 flex items-center justify-between h-16 px-4 bg-white dark:bg-gray-800 shadow-md md:hidden dark:border-b dark:border-gray-700">
+                    <h1 id="mobile-title" class="text-xl font-bold text-indigo-600 dark:text-indigo-400">Dashboard</h1>
+                    <button id="mobile-menu-button" class="text-gray-800 dark:text-gray-300">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16m-7 6h7"></path></svg>
+                    </button>
+                </header>
+
+                <div id="page-content" class="p-4 md:p-8">
+                    </div>
+            </main>
+            
+            <nav class="fixed bottom-0 left-0 right-0 z-20 flex items-center justify-around h-16 bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-t-gray-700 shadow-t-lg md:hidden">
+                <a href="#dashboard" class="nav-link-mobile flex flex-col items-center justify-center text-gray-600 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path></svg>
+                    <span class="text-xs">Dashboard</span>
+                </a>
+                <a href="#events" class="nav-link-mobile flex flex-col items-center justify-center text-gray-600 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                    <span class="text-xs">Eventos</span>
+                </a>
+                <a href="#register-attendee" class="nav-link-mobile flex flex-col items-center justify-center text-gray-600 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
+                    <span class="text-xs">Inscribir</span>
+                </a>
+                <a href="#scan" class="nav-link-mobile flex flex-col items-center justify-center text-gray-600 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                    <span class="text-xs">Escanear</span>
+                </a>
+                 <a href="#students" class="nav-link-mobile flex flex-col items-center justify-center text-gray-600 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-2.29l-1.144 1.144a3 3 0 00-4.244 0L10.11 15.71a3 3 0 00-5.356 2.29V20h5m10-14v-2a3 3 0 00-5.356-2.29l-1.144 1.144a3 3 0 00-4.244 0L10.11 4.29a3 3 0 00-5.356 2.29V8h5"></path></svg>
+                    <span class="text-xs">Alumnos</span>
+                </a>
+            </nav>
+        </div>
+    </template>
+    
+    <template id="template-dashboard">
+        <div class="fade-in">
+            <h2 class="text-3xl font-bold text-gray-800 dark:text-white mb-6">Dashboard</h2>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
+                <div class="p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-lg transition-all hover:shadow-xl dark:border dark:border-gray-700">
+                    <h3 class="text-lg font-semibold text-gray-600 dark:text-gray-300">Total Eventos</h3>
+                    <p id="stats-total-events" class="text-4xl font-bold text-indigo-600 dark:text-indigo-400">0</p>
+                </div>
+                <div class="p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-lg transition-all hover:shadow-xl dark:border dark:border-gray-700">
+                    <h3 class="text-lg font-semibold text-gray-600 dark:text-gray-300">Total Estudiantes</h3>
+                    <p id="stats-total-students" class="text-4xl font-bold text-indigo-600 dark:text-indigo-400">0</p>
+                </div>
+                <div class="p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-lg transition-all hover:shadow-xl dark:border dark:border-gray-700">
+                    <h3 class="text-lg font-semibold text-gray-600 dark:text-gray-300">Total Cursos</h3>
+                    <p id="stats-total-courses" class="text-4xl font-bold text-indigo-600 dark:text-indigo-400">0</p>
+                </div>
+                <div class="p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-lg transition-all hover:shadow-xl dark:border dark:border-gray-700">
+                    <h3 class="text-lg font-semibold text-gray-600 dark:text-gray-300">Asistentes Inscritos</h3>
+                    <p id="stats-total-attendees" class="text-4xl font-bold text-indigo-600 dark:text-indigo-400">0</p>
+                </div>
+            </div>
+
+            <div class="p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-lg dark:border dark:border-gray-700">
+                <div class="flex flex-col md:flex-row justify-between items-center mb-4">
+                    <h3 class="text-xl font-bold text-gray-800 dark:text-white">Estudiantes por Curso</h3>
+                    <select id="chart-event-filter" class="mt-2 md:mt-0 w-full md:w-auto p-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white">
+                        <option value="all">Todos los Eventos</option>
+                        </select>
+                </div>
+                <canvas id="graduatesChart"></canvas>
+            </div>
+        </div>
+    </template>
+
+    <template id="template-crud">
+        <div class="fade-in">
+            <div class="flex flex-col md:flex-row justify-between items-center mb-6">
+                <h2 id="crud-title" class="text-3xl font-bold text-gray-800 dark:text-white"></h2>
+                <button id="crud-add-button" class="w-full md:w-auto mt-4 md:mt-0 px-5 py-2.5 font-semibold text-white bg-indigo-600 rounded-lg shadow-md hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition-all duration-300">
+                    Añadir Nuevo
+                </button>
+            </div>
+            <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-lg overflow-hidden dark:border dark:border-gray-700">
+                <div class="overflow-x-auto">
+                    <table class="w-full min-w-max">
+                        <thead class="bg-gray-50 dark:bg-gray-700 border-b border-gray-200 dark:border-b-gray-600">
+                            <tr id="crud-table-header" class="text-left">
+                                </tr>
+                        </thead>
+                        <tbody id="crud-table-body" class="divide-y divide-gray-200 dark:divide-gray-700">
+                            </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </template>
+
+    <template id="template-students">
+        <div class="fade-in">
+            <div class="flex flex-col md:flex-row justify-between items-center mb-6">
+                <h2 class="text-3xl font-bold text-gray-800 dark:text-white">Gestión de Estudiantes</h2>
+                <div class="flex space-x-2 mt-4 md:mt-0">
+                    <button id="import-students-button" class="px-5 py-2.5 font-semibold text-white bg-green-600 rounded-lg shadow-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 transition-all duration-300">
+                        Importar (Excel)
+                    </button>
+                    <button id="crud-add-button" class="px-5 py-2.5 font-semibold text-white bg-indigo-600 rounded-lg shadow-md hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition-all duration-300">
+                        Añadir Nuevo
+                    </button>
+                </div>
+            </div>
+            <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-lg overflow-hidden dark:border dark:border-gray-700">
+                <div class="overflow-x-auto">
+                    <table class="w-full min-w-max">
+                        <thead class="bg-gray-50 dark:bg-gray-700 border-b border-gray-200 dark:border-b-gray-600">
+                            <tr class="text-left">
+                                <th class="px-6 py-3 text-sm font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">Nombre</th>
+                                <th class="px-6 py-3 text-sm font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">Email</th>
+                                <th class="px-6 py-3 text-sm font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">Cédula</th>
+                                <th class="px-6 py-3 text-sm font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">Curso</th>
+                                <th class="px-6 py-3 text-sm font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="crud-table-body" class="divide-y divide-gray-200 dark:divide-gray-700">
+                            </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </template>
+
+    <template id="template-register-attendee">
+        <div class="fade-in max-w-4xl mx-auto">
+            <h2 class="text-3xl font-bold text-gray-800 dark:text-white mb-6">Inscribir Asistente</h2>
+            
+            <div class="p-8 bg-white dark:bg-gray-800 rounded-2xl shadow-lg dark:border dark:border-gray-700">
+                <div id="step-1-event" class="step">
+                    <h3 class="text-xl font-semibold mb-4 text-gray-800 dark:text-white">Paso 1: Selecciona un Evento</h3>
+                    <label for="event-select" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Evento de Graduación</label>
+                    <select id="event-select" class="w-full p-3 mt-1 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white">
+                        <option value="">Cargando eventos...</option>
+                    </select>
+                    <button id="btn-next-step-2" class="w-full mt-6 px-5 py-3 font-semibold text-white bg-indigo-600 rounded-lg shadow-md hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition-all duration-300">
+                        Siguiente
+                    </button>
+                </div>
+
+                <div id="step-2-student" class="step hidden">
+                    <h3 class="text-xl font-semibold mb-4 text-gray-800 dark:text-white">Paso 2: Busca o Registra al Estudiante</h3>
+                    <label for="student-search" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Buscar por nombre, email o cédula</label>
+                    <input type="text" id="student-search" class="w-full p-3 mt-1 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white" placeholder="Escribe para buscar...">
+                    <div id="student-search-results" class="mt-2 max-h-60 overflow-y-auto border border-gray-200 dark:border-gray-700 rounded-lg dark:text-white"></div>
+                    <button id="btn-show-new-student-form" class="w-full mt-4 px-5 py-2 font-semibold text-indigo-600 bg-indigo-50 rounded-lg hover:bg-indigo-100 dark:bg-gray-700 dark:text-indigo-300 dark:hover:bg-gray-600 transition-all duration-300">
+                        + Registrar Nuevo Estudiante
+                    </button>
+                    
+                    <div class="mt-6 flex justify-between">
+                        <button id="btn-prev-step-1" class="px-5 py-3 font-semibold text-gray-700 bg-gray-200 rounded-lg hover:bg-gray-300 dark:bg-gray-600 dark:text-gray-300 dark:hover:bg-gray-500 transition-all duration-300">Atrás</button>
+                        <button id="btn-next-step-3" class="px-5 py-3 font-semibold text-white bg-indigo-600 rounded-lg shadow-md hover:bg-indigo-700 disabled:bg-gray-400" disabled>Siguiente</button>
+                    </div>
+                </div>
+
+                <div id="step-3-guests" class="step hidden">
+                    <h3 class="text-xl font-semibold mb-4 text-gray-800 dark:text-white">Paso 3: Añadir Acompañantes</h3>
+                    <p class="mb-4 text-gray-600 dark:text-gray-300">Graduado: <span id="selected-student-name" class="font-bold"></span></p>
+                    <div id="guests-container" class="space-y-3 mb-4">
+                        </div>
+                    <button id="btn-add-guest" class="w-full px-5 py-2 font-semibold text-indigo-600 bg-indigo-50 rounded-lg hover:bg-indigo-100 dark:bg-gray-700 dark:text-indigo-300 dark:hover:bg-gray-600 transition-all duration-300">
+                        + Añadir Acompañante
+                    </button>
+                    
+                    <div class="mt-6 flex justify-between">
+                        <button id="btn-prev-step-2" class="px-5 py-3 font-semibold text-gray-700 bg-gray-200 rounded-lg hover:bg-gray-300 dark:bg-gray-600 dark:text-gray-300 dark:hover:bg-gray-500 transition-all duration-300">Atrás</button>
+                        <button id="btn-finish-registration" class="px-5 py-3 font-semibold text-white bg-green-600 rounded-lg shadow-md hover:bg-green-700">Confirmar Inscripción</button>
+                    </div>
+                </div>
+
+                <div id="step-4-qr" class="step hidden text-center">
+                    <h3 class="text-2xl font-bold mb-4 text-green-600">¡Inscripción Exitosa!</h3>
+                    <p class="mb-4 text-gray-600 dark:text-gray-300">Se ha generado el código QR para <span id="qr-student-name" class="font-bold"></span>.</p>
+                    <div id="qr-code-container" class="flex justify-center items-center p-4 bg-white border-4 border-indigo-600 rounded-lg w-64 h-64 mx-auto">
+                        </div>
+                    <button id="btn-download-qr" class="w-full md:w-auto mt-6 px-6 py-3 font-semibold text-white bg-indigo-600 rounded-lg shadow-md hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition-all duration-300">
+                        Descargar QR (.png)
+                    </button>
+                    <button id="btn-register-another" class="w-full md:w-auto mt-4 px-6 py-3 font-semibold text-indigo-600 bg-indigo-50 rounded-lg hover:bg-indigo-100 dark:bg-gray-700 dark:text-indigo-300 dark:hover:bg-gray-600 transition-all duration-300">
+                        Inscribir a alguien más
+                    </button>
+                </div>
+            </div>
+        </div>
+    </template>
+    
+    <template id="template-scan">
+        <div class="fade-in max-w-2xl mx-auto">
+            <h2 class="text-3xl font-bold text-gray-800 dark:text-white mb-6 text-center">Control de Acceso</h2>
+            <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-lg p-4 md:p-8 dark:border dark:border-gray-700">
+                <div id="qr-scanner-region" class="w-full aspect-square border-4 border-dashed border-gray-300 dark:border-gray-600 rounded-lg overflow-hidden bg-gray-100 dark:bg-gray-700">
+                    </div>
+                <button id="btn-start-scan" class="w-full mt-6 px-5 py-3 font-semibold text-white bg-indigo-600 rounded-lg shadow-md hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition-all duration-300">
+                    Iniciar Escáner
+                </button>
+                <div id="scan-instructions" class="mt-4 text-center text-gray-600 dark:text-gray-400">
+                    <p>Haz clic en "Iniciar Escáner" y permite el acceso a tu cámara.</p>
+                </div>
+            </div>
+            
+            <div id="scan-result-overlay" class="fixed top-0 left-0 right-0 bottom-0 items-center justify-center z-50 opacity-0 pointer-events-none transition-opacity duration-300 hidden">
+                <div class="text-center text-white p-10">
+                    <h3 id="scan-result-title" class="text-6xl font-extrabold mb-4"></h3>
+                    <p id="scan-result-name" class="text-3xl font-semibold"></p>
+                    <p id="scan-result-message" class="text-xl mt-2"></p>
+                </div>
+            </div>
+        </div>
+    </template>
+
+    <template id="template-modal">
+        <div id="modal-backdrop" class="fixed inset-0 z-40 bg-black bg-opacity-50 transition-opacity duration-300"></div>
+        <div id="modal-container" class="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <div id="modal-content" class="bg-white dark:bg-gray-800 w-full max-w-lg rounded-2xl shadow-xl overflow-hidden transform transition-all duration-300 scale-95 opacity-0">
+                <div class="flex justify-between items-center p-5 border-b border-gray-200 dark:border-b-gray-700">
+                    <h3 id="modal-title" class="text-2xl font-bold text-gray-800 dark:text-white"></h3>
+                    <button id="modal-close-button" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    </button>
+                </div>
+                <div id="modal-body" class="p-6 dark:text-gray-300">
+                    </div>
+                <div class="px-6 py-4 bg-gray-50 dark:bg-gray-700 border-t border-gray-200 dark:border-t-gray-600 text-right">
+                    <button id="modal-cancel-button" class="px-4 py-2 font-semibold text-gray-700 bg-gray-200 rounded-lg hover:bg-gray-300 dark:bg-gray-600 dark:text-gray-300 dark:hover:bg-gray-500 mr-2 transition-all duration-300">Cancelar</button>
+                    <button id="modal-confirm-button" class="px-4 py-2 font-semibold text-white bg-indigo-600 rounded-lg shadow-md hover:bg-indigo-700 transition-all duration-300">Confirmar</button>
+                </div>
+            </div>
+        </div>
+    </template>
+    
+    <div id="toast-notification" class="fixed bottom-10 right-10 z-50 p-4 rounded-lg shadow-xl text-white opacity-0 transform translate-y-10 transition-all duration-500">
+        <p id="toast-message"></p>
+    </div>
+
+
+    <script type="module">
+        // Importa las funciones que necesitas de los SDKs
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+        import { 
+            getAuth, 
+            signOut, 
+            onAuthStateChanged,
+            signInAnonymously,
+            signInWithCustomToken
+        } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+        import { 
+            getFirestore, 
+            collection, 
+            addDoc, 
+            getDocs, 
+            getDoc,
+            doc, 
+            updateDoc, 
+            deleteDoc, 
+            onSnapshot,
+            query,
+            where,
+            writeBatch,
+            serverTimestamp,
+            setLogLevel
+        } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+        // -------------------------------------------------------------------------
+        // CONFIGURACIÓN DE FIREBASE
+        // -------------------------------------------------------------------------
+        
+        // Configuración de Firebase (hardcoded como fallback)
+        const hardcodedConfig = {
+          apiKey: "AIzaSyA0g-4el09ThWG13RHXhofTAoOAb0N0Brw",
+          authDomain: "graduacion-d69ba.firebaseapp.com",
+          projectId: "graduacion-d69ba",
+          storageBucket: "graduacion-d69ba.firebasestorage.app",
+          messagingSenderId: "609966232443",
+          appId: "1:609966232443:web:74f6061d685e54e434a3de"
+        };
+        
+        // Usar __firebase_config si está disponible, sino usar la hardcoded
+        const firebaseConfig = typeof __firebase_config !== 'undefined' 
+            ? JSON.parse(__firebase_config) 
+            : hardcodedConfig;
+            
+        // Usar __app_id si está disponible, sino usar el projectId
+        const appId = typeof __app_id !== 'undefined' ? __app_id : firebaseConfig.projectId;
+        // -------------------------------------------------------------------------
+
+        // Inicializar Firebase
+        let app, auth, db;
+        let userId = null; // ID de usuario de Firebase (anónimo o token)
+        
+        try {
+            app = initializeApp(firebaseConfig);
+            auth = getAuth(app);
+            db = getFirestore(app);
+            // setLogLevel('Debug'); // Para ver logs de Firestore en la consola
+            console.log("Firebase inicializado correctamente.");
+        } catch (error) {
+            console.error("Error al inicializar Firebase:", error);
+            document.getElementById('app-container').innerHTML = `
+                <div class="p-8 text-center">
+                    <h1 class="text-3xl font-bold text-red-600">Error de Configuración de Firebase</h1>
+                    <p class="mt-4 text-lg">No se pudo conectar a Firebase. Revisa la consola para más detalles.</p>
+                </div>`;
+        }
+
+
+        // === VARIABLES GLOBALES Y ESTADO ===
+        let globalState = {
+            currentUser: null, // Usuario de Firebase
+            isAppLocked: true, // Bloqueo de la app (login hardcoded)
+            currentPage: '',
+            events: [],
+            courses: [],
+            students: [],
+            attendees: [],
+            currentEditId: null,
+            selectedStudent: null,
+            selectedEvent: null,
+            chartInstance: null,
+            qrScannerInstance: null
+        };
+
+        // Contenedor principal
+        const appContainer = document.getElementById('app-container');
+
+        // === GESTIÓN DEL TEMA (MODO OSCURO) ===
+        function initTheme() {
+            const themeToggleBtn = document.getElementById('theme-toggle');
+            if (!themeToggleBtn) return; // Salir si el botón no existe (ej. en login sin renderizar)
+
+            const darkIcon = document.getElementById('theme-toggle-dark-icon');
+            const lightIcon = document.getElementById('theme-toggle-light-icon');
+            const toggleText = document.getElementById('theme-toggle-text');
+
+            // Función para aplicar el tema
+            function applyTheme(isDark) {
+                if (isDark) {
+                    document.documentElement.classList.add('dark');
+                    if (darkIcon) darkIcon.classList.remove('hidden');
+                    if (lightIcon) lightIcon.classList.add('hidden');
+                    if (toggleText) toggleText.textContent = "Modo Claro";
+                    localStorage.setItem('theme', 'dark');
+                } else {
+                    document.documentElement.classList.remove('dark');
+                    if (darkIcon) darkIcon.classList.add('hidden');
+                    if (lightIcon) lightIcon.classList.remove('hidden');
+                    if (toggleText) toggleText.textContent = "Modo Oscuro";
+                    localStorage.setItem('theme', 'light');
+                }
+            }
+
+            // Cargar preferencia guardada o detectar sistema
+            const storedTheme = localStorage.getItem('theme');
+            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            
+            let isDark;
+            if (storedTheme) {
+                isDark = storedTheme === 'dark';
+            } else {
+                isDark = prefersDark; // Usar preferencia del SO si no hay nada guardado
+            }
+            applyTheme(isDark);
+
+            // Listener del botón
+            themeToggleBtn.addEventListener('click', () => {
+                const isCurrentlyDark = document.documentElement.classList.contains('dark');
+                applyTheme(!isCurrentlyDark);
+                
+                // Recargar el gráfico si estamos en el dashboard para aplicar colores
+                if (window.location.hash === '#dashboard' || window.location.hash === '') {
+                    const filter = document.getElementById('chart-event-filter');
+                    if (filter) {
+                        renderGraduatesChart(filter.value);
+                    }
+                }
+            });
+        }
+        
+        // Cargar el tema en el arranque inicial (incluso antes del login)
+        (function loadInitialTheme() {
+             const storedTheme = localStorage.getItem('theme');
+             const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+             if (storedTheme === 'dark' || (!storedTheme && prefersDark)) {
+                 document.documentElement.classList.add('dark');
+             } else {
+                 document.documentElement.classList.remove('dark');
+             }
+        })();
+
+
+        // === AUTENTICACIÓN ===
+        
+        // Observador del estado de autenticación de Firebase (para BBDD)
+        onAuthStateChanged(auth, async (user) => {
+            if (user) {
+                // 1. Usuario de Firebase autenticado (anónimo o token)
+                userId = user.uid;
+                globalState.currentUser = user;
+                console.log("Firebase Auth User ID:", userId);
+
+                // 2. Comprobar si la app está desbloqueada
+                if (globalState.isAppLocked) {
+                    // Mostrar la página de login hardcoded
+                    renderAuthPage();
+                    window.location.hash = '#login';
+                } else {
+                    // App desbloqueada, cargar la app principal
+                    renderAppLayout();
+                    router();
+                }
+            } else {
+                // No hay usuario de Firebase, intentar autenticarse
+                try {
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        await signInWithCustomToken(auth, __initial_auth_token);
+                        console.log("Autenticado con token personalizado.");
+                    } else {
+                        await signInAnonymously(auth);
+                        console.log("Autenticado anónimamente.");
+                    }
+                    // onAuthStateChanged se disparará de nuevo con el usuario
+                } catch (error) {
+                    console.error("Error en autenticación inicial de Firebase:", error);
+                }
+            }
+        });
+
+        // Renderizar página de Login (Hardcoded)
+        function renderAuthPage() {
+            const template = document.getElementById('template-auth');
+            appContainer.innerHTML = template.innerHTML;
+
+            // Lógica del formulario de login
+            const formLogin = document.getElementById('form-login');
+            formLogin.addEventListener('submit', handleLogin);
+        }
+
+        // Manejar Login (Hardcoded)
+        function handleLogin(e) {
+            e.preventDefault();
+            const userInput = document.getElementById('login-user').value;
+            const passwordInput = document.getElementById('login-password').value;
+            const errorP = document.getElementById('auth-error');
+            
+            if (userInput === "Cordinacion" && passwordInput === "cethi12345") {
+                errorP.textContent = '';
+                globalState.isAppLocked = false; // ¡Desbloquear la app!
+                
+                // Cargar la app principal
+                renderAppLayout();
+                router();
+                window.location.hash = '#dashboard';
+            } else {
+                errorP.textContent = 'Usuario o contraseña incorrectos.';
+            }
+        }
+
+        // Manejar Logout (Bloquear la app)
+        function handleLogout() {
+            globalState.isAppLocked = true;
+            renderAuthPage(); // Mostrar la pantalla de login
+            window.location.hash = '#login';
+            // No cerramos la sesión de Firebase, solo bloqueamos la app
+        }
+
+
+        // === ROUTER Y LAYOUT PRINCIPAL ===
+
+        // Renderizar el layout principal de la app (Sidebar, Nav, etc.)
+        function renderAppLayout() {
+            if (appContainer.querySelector('#sidebar')) return; // Ya está renderizado
+
+            const template = document.getElementById('template-app');
+            appContainer.innerHTML = template.innerHTML;
+
+            // Asignar evento de logout
+            document.getElementById('logout-button').addEventListener('click', handleLogout);
+            
+            // Asignar evento al botón de menú móvil
+            document.getElementById('mobile-menu-button').addEventListener('click', () => {
+                const sidebar = document.getElementById('sidebar');
+                sidebar.classList.toggle('hidden');
+                sidebar.classList.toggle('flex');
+            });
+            
+            // Cerrar sidebar móvil al hacer clic en un enlace
+            document.querySelectorAll('#sidebar .nav-link').forEach(link => {
+                link.addEventListener('click', () => {
+                    const sidebar = document.getElementById('sidebar');
+                    if (!sidebar.classList.contains('md:flex')) {
+                        sidebar.classList.add('hidden');
+                        sidebar.classList.remove('flex');
+                    }
+                });
+            });
+            
+            // Inicializar el Toggle del Tema
+            initTheme();
+        }
+
+        // Router simple basado en Hash
+        async function router() {
+            if (globalState.isAppLocked) {
+                renderAuthPage(); // Asegurarse de que esté en la página de login
+                return;
+            }
+            
+            if (!appContainer.querySelector('#sidebar')) {
+                renderAppLayout(); // Asegurarse de que el layout principal esté renderizado
+            }
+            
+            const hash = window.location.hash || '#dashboard';
+            const pageContent = document.getElementById('page-content');
+            
+            // **CORRECCIÓN ESCÁNER:** Limpiar scanner si salimos de la página
+            if (globalState.qrScannerInstance && hash !== '#scan') {
+                try {
+                    // Solo intentar detener si está escaneando (estado 2) o pausado (estado 1)
+                    const state = globalState.qrScannerInstance.getState();
+                    if (state === 2 || state === 1) { 
+                        await globalState.qrScannerInstance.stop();
+                        console.log("Scanner detenido por cambio de ruta.");
+                    }
+                } catch (err) {
+                    console.warn("Error al detener scanner al salir (no fatal):", err);
+                } finally {
+                    globalState.qrScannerInstance = null;
+                }
+            }
+            
+            // Resaltar enlace activo
+            document.querySelectorAll('.nav-link, .nav-link-mobile').forEach(link => {
+                link.classList.remove('bg-indigo-100', 'dark:bg-gray-700', 'text-indigo-600', 'dark:text-white', 'font-bold');
+                if (link.getAttribute('href') === hash) {
+                    link.classList.add('bg-indigo-100', 'dark:bg-gray-700', 'text-indigo-600', 'dark:text-white', 'font-bold');
+                }
+            });
+            
+            // Título móvil
+            const mobileTitle = document.getElementById('mobile-title');
+
+            switch (hash) {
+                case '#dashboard':
+                    pageContent.innerHTML = document.getElementById('template-dashboard').innerHTML;
+                    if(mobileTitle) mobileTitle.textContent = "Dashboard";
+                    initDashboard();
+                    break;
+                case '#events':
+                    pageContent.innerHTML = document.getElementById('template-crud').innerHTML;
+                    if(mobileTitle) mobileTitle.textContent = "Eventos";
+                    initCrudPage('events');
+                    break;
+                case '#courses':
+                    pageContent.innerHTML = document.getElementById('template-crud').innerHTML;
+                    if(mobileTitle) mobileTitle.textContent = "Cursos";
+                    initCrudPage('courses');
+                    break;
+                case '#students':
+                    pageContent.innerHTML = document.getElementById('template-students').innerHTML;
+                     if(mobileTitle) mobileTitle.textContent = "Estudiantes";
+                    initCrudPage('students');
+                    break;
+                case '#register-attendee':
+                    pageContent.innerHTML = document.getElementById('template-register-attendee').innerHTML;
+                    if(mobileTitle) mobileTitle.textContent = "Inscribir";
+                    initRegisterAttendeePage();
+                    break;
+                case '#scan':
+                    pageContent.innerHTML = document.getElementById('template-scan').innerHTML;
+                    if(mobileTitle) mobileTitle.textContent = "Escanear QR";
+                    initScanPage();
+                    break;
+                default:
+                    window.location.hash = '#dashboard';
+            }
+        }
+
+        // Listeners del Router
+        window.addEventListener('hashchange', router);
+        window.addEventListener('load', router);
+
+        
+        // === PÁGINA: DASHBOARD ===
+        async function initDashboard() {
+            // Cargar datos de las colecciones
+            const eventsQuery = collection(db, `artifacts/${appId}/public/data/events`);
+            const studentsQuery = collection(db, `artifacts/${appId}/public/data/students`);
+            const coursesQuery = collection(db, `artifacts/${appId}/public/data/courses`);
+            const attendeesQuery = collection(db, `artifacts/${appId}/public/data/attendees`);
+
+            const [eventsSnapshot, studentsSnapshot, coursesSnapshot, attendeesSnapshot] = await Promise.all([
+                getDocs(eventsQuery),
+                getDocs(studentsQuery),
+                getDocs(coursesQuery),
+                getDocs(attendeesQuery)
+            ]);
+
+            // Actualizar tarjetas de estadísticas
+            document.getElementById('stats-total-events').textContent = eventsSnapshot.size;
+            document.getElementById('stats-total-students').textContent = studentsSnapshot.size;
+            document.getElementById('stats-total-courses').textContent = coursesSnapshot.size;
+            document.getElementById('stats-total-attendees').textContent = attendeesSnapshot.size;
+            
+            // Guardar datos en el estado global para el gráfico
+            globalState.events = eventsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+            globalState.students = studentsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+            globalState.courses = coursesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+            globalState.attendees = attendeesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+
+            // Llenar filtro de eventos
+            const eventFilter = document.getElementById('chart-event-filter');
+            globalState.events.forEach(event => {
+                const option = document.createElement('option');
+                option.value = event.id;
+                option.textContent = event.name;
+                eventFilter.appendChild(option);
+            });
+            
+            eventFilter.addEventListener('change', (e) => {
+                renderGraduatesChart(e.target.value);
+            });
+
+            // Renderizar gráfico inicial
+            renderGraduatesChart('all');
+        }
+
+        function renderGraduatesChart(eventId) {
+            const ctx = document.getElementById('graduatesChart').getContext('2d');
+            
+            // Filtrar asistentes si se selecciona un evento
+            let relevantStudents;
+            if (eventId === 'all') {
+                relevantStudents = globalState.students;
+            } else {
+                const studentIdsForEvent = globalState.attendees
+                    .filter(a => a.eventId === eventId)
+                    .map(a => a.studentId);
+                relevantStudents = globalState.students.filter(s => studentIdsForEvent.includes(s.id));
+            }
+
+            // Contar estudiantes por curso
+            const courseCounts = {};
+            globalState.courses.forEach(course => {
+                courseCounts[course.id] = 0;
+            });
+
+            relevantStudents.forEach(student => {
+                if (courseCounts.hasOwnProperty(student.courseId)) {
+                    courseCounts[student.courseId]++;
+                }
+            });
+
+            // Mapear IDs de curso a nombres
+            const courseNames = globalState.courses.map(c => c.name);
+            const courseData = globalState.courses.map(c => courseCounts[c.id]);
+
+            // Destruir gráfico anterior si existe
+            if (globalState.chartInstance) {
+                globalState.chartInstance.destroy();
+            }
+            
+            // Opciones de Modo Oscuro para el Gráfico
+            const isDarkMode = document.documentElement.classList.contains('dark');
+            const gridColor = isDarkMode ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.1)';
+            const textColor = isDarkMode ? '#e5e7eb' : '#374151'; // gray-200 : gray-700
+
+            // Crear nuevo gráfico
+            globalState.chartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: courseNames,
+                    datasets: [{
+                        label: 'Nº de Estudiantes',
+                        data: courseData,
+                        backgroundColor: 'rgba(79, 70, 229, 0.8)', // indigo-600
+                        borderColor: 'rgba(79, 70, 229, 1)',
+                        borderWidth: 1,
+                        borderRadius: 5
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: gridColor },
+                            ticks: { color: textColor, stepSize: 1 }
+                        },
+                        x: {
+                            grid: { color: gridColor },
+                            ticks: { color: textColor }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            backgroundColor: isDarkMode ? '#1f2937' : '#fff', // gray-800 : white
+                            titleColor: textColor,
+                            bodyColor: textColor,
+                            borderColor: gridColor,
+                            borderWidth: 1
+                        }
+                    }
+                }
+            });
+        }
+
+        // === PÁGINAS CRUD (Eventos, Cursos, Estudiantes) ===
+
+        let crudConfig = {
+            events: {
+                collectionName: 'events',
+                title: 'Gestión de Eventos',
+                headers: ['Nombre', 'Fecha', 'Lugar', 'Reportes', 'Acciones'],
+                fields: [
+                    { name: 'name', label: 'Nombre del Evento', type: 'text' },
+                    { name: 'date', label: 'Fecha', type: 'date' },
+                    { name: 'location', label: 'Lugar', type: 'text' }
+                ],
+                renderRow: (doc, id) => `
+                    <td class="px-6 py-4 whitespace-nowrap"><div class="text-sm font-medium text-gray-900 dark:text-white">${doc.name}</div></td>
+                    <td class="px-6 py-4 whitespace-nowrap"><div class="text-sm text-gray-700 dark:text-gray-300">${doc.date}</div></td>
+                    <td class="px-6 py-4 whitespace-nowrap"><div class="text-sm text-gray-700 dark:text-gray-300">${doc.location}</div></td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <button class="btn-export-csv text-green-600 hover:text-green-900 dark:text-green-400 dark:hover:text-green-300" data-id="${id}" data-name="${doc.name}">Exportar CSV</button>
+                    </td>
+                `
+            },
+            courses: {
+                collectionName: 'courses',
+                title: 'Gestión de Cursos',
+                headers: ['Nombre del Curso', 'Acciones'],
+                fields: [
+                    { name: 'name', label: 'Nombre del Curso', type: 'text' }
+                ],
+                renderRow: (doc) => `
+                    <td class="px-6 py-4 whitespace-nowrap"><div class="text-sm font-medium text-gray-900 dark:text-white">${doc.name}</div></td>
+                `
+            },
+            students: {
+                collectionName: 'students',
+                title: 'Gestión de Estudiantes',
+                headers: ['Nombre', 'Email', 'Cédula', 'Curso', 'Acciones'],
+                fields: [
+                    { name: 'name', label: 'Nombre Completo', type: 'text' },
+                    { name: 'email', label: 'Email', type: 'email' },
+                    { name: 'cedula', label: 'Cédula/ID', type: 'text' },
+                    { name: 'courseId', label: 'Curso', type: 'select', options: 'courses' }
+                ],
+                renderRow: (doc) => {
+                    const course = globalState.courses.find(c => c.id === doc.courseId);
+                    return `
+                        <td class="px-6 py-4 whitespace-nowrap"><div class="text-sm font-medium text-gray-900 dark:text-white">${doc.name}</div></td>
+                        <td class="px-6 py-4 whitespace-nowrap"><div class="text-sm text-gray-700 dark:text-gray-300">${doc.email}</div></td>
+                        <td class="px-6 py-4 whitespace-nowrap"><div class="text-sm text-gray-700 dark:text-gray-300">${doc.cedula || 'N/A'}</div></td>
+                        <td class="px-6 py-4 whitespace-nowrap"><div class="text-sm text-gray-700 dark:text-gray-300">${course ? course.name : 'N/A'}</div></td>
+                    `;
+                }
+            }
+        };
+
+        async function initCrudPage(pageKey) {
+            const config = crudConfig[pageKey];
+            const collectionRef = collection(db, `artifacts/${appId}/public/data/${config.collectionName}`);
+
+            // Cargar dependencias (ej. cursos para formulario de estudiantes)
+            if (pageKey === 'students' || (pageKey === 'events' && globalState.courses.length === 0)) {
+                if (globalState.courses.length === 0) {
+                    const coursesSnapshot = await getDocs(collection(db, `artifacts/${appId}/public/data/courses`));
+                    globalState.courses = coursesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                }
+            }
+            
+            // Configurar Títulos y Cabeceras
+            if (pageKey !== 'students') {
+                document.getElementById('crud-title').textContent = config.title;
+                const headerRow = document.getElementById('crud-table-header');
+                headerRow.innerHTML = config.headers.map(h => `<th class="px-6 py-3 text-sm font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">${h}</th>`).join('');
+            }
+
+            // Botón de Añadir
+            document.getElementById('crud-add-button').addEventListener('click', () => {
+                globalState.currentEditId = null;
+                openCrudModal(config);
+            });
+            
+            // Botón de Importar (solo para estudiantes)
+            if (pageKey === 'students') {
+                document.getElementById('import-students-button').addEventListener('click', openImportModal);
+            }
+
+            // Escuchar cambios en tiempo real
+            onSnapshot(collectionRef, (snapshot) => {
+                const tableBody = document.getElementById('crud-table-body');
+                tableBody.innerHTML = '';
+                snapshot.docs.forEach(doc => {
+                    const data = doc.data();
+                    const row = document.createElement('tr');
+                    row.className = "hover:bg-gray-50 dark:hover:bg-gray-700/50";
+                    row.innerHTML = `
+                        ${config.renderRow(data, doc.id)}
+                        <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                            <button class="btn-edit text-indigo-600 hover:text-indigo-900 dark:text-indigo-400 dark:hover:text-indigo-300" data-id="${doc.id}">Editar</button>
+                            <button class="btn-delete text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300 ml-4" data-id="${doc.id}">Eliminar</button>
+                        </td>
+                    `;
+                    tableBody.appendChild(row);
+                });
+
+                // Asignar eventos a botones de editar/eliminar
+                tableBody.querySelectorAll('.btn-edit').forEach(btn => {
+                    btn.addEventListener('click', async (e) => {
+                        globalState.currentEditId = e.target.dataset.id;
+                        const docRef = doc(db, `artifacts/${appId}/public/data/${config.collectionName}`, globalState.currentEditId);
+                        const docSnap = await getDoc(docRef);
+                        openCrudModal(config, docSnap.data());
+                    });
+                });
+                
+                tableBody.querySelectorAll('.btn-delete').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        const id = e.target.dataset.id;
+                        openConfirmModal(
+                            'Eliminar Registro',
+                            '¿Estás seguro de que quieres eliminar este registro? Esta acción no se puede deshacer.',
+                            () => deleteCrudItem(config.collectionName, id)
+                        );
+                    });
+                });
+                
+                // Asignar evento de Exportar (solo para eventos)
+                if (pageKey === 'events') {
+                    tableBody.querySelectorAll('.btn-export-csv').forEach(btn => {
+                        btn.addEventListener('click', (e) => {
+                            const eventId = e.target.dataset.id;
+                            const eventName = e.target.dataset.name;
+                            exportAttendeesToCSV(eventId, eventName);
+                        });
+                    });
+                }
+            });
+        }
+
+        async function openCrudModal(config, data = {}) {
+            let formHtml = '<form id="crud-form" class="space-y-4">';
+            
+            for (const field of config.fields) {
+                formHtml += `<div><label class="block text-sm font-medium text-gray-700 dark:text-gray-300">${field.label}</label>`;
+                const value = data[field.name] || '';
+                
+                if (field.type === 'select' && field.options === 'courses') {
+                    formHtml += `<select id="field-${field.name}" class="w-full p-2 mt-1 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white">`;
+                    formHtml += `<option value="">Selecciona un curso</option>`;
+                    globalState.courses.forEach(course => {
+                        formHtml += `<option value="${course.id}" ${value === course.id ? 'selected' : ''}>${course.name}</option>`;
+                    });
+                    formHtml += `</select>`;
+                } else {
+                    formHtml += `<input type="${field.type}" id="field-${field.name}" value="${value}" class="w-full p-2 mt-1 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white">`;
+                }
+                formHtml += `</div>`;
+            }
+            formHtml += '</form>';
+
+            const title = globalState.currentEditId ? `Editar ${config.title}` : `Añadir ${config.title}`;
+
+            renderModal(
+                title,
+                formHtml,
+                () => saveCrudItem(config)
+            );
+        }
+
+        async function saveCrudItem(config) {
+            const formData = {};
+            config.fields.forEach(field => {
+                formData[field.name] = document.getElementById(`field-${field.name}`).value;
+            });
+
+            try {
+                if (globalState.currentEditId) {
+                    // Actualizar
+                    const docRef = doc(db, `artifacts/${appId}/public/data/${config.collectionName}`, globalState.currentEditId);
+                    await updateDoc(docRef, formData);
+                    showToast('Registro actualizado exitosamente', 'success');
+                } else {
+                    // Crear
+                    const collectionRef = collection(db, `artifacts/${appId}/public/data/${config.collectionName}`);
+                    await addDoc(collectionRef, formData);
+                    showToast('Registro creado exitosamente', 'success');
+                }
+                closeModal();
+            } catch (error) {
+                console.error("Error guardando registro:", error);
+                showToast('Error al guardar el registro', 'error');
+            }
+        }
+
+        async function deleteCrudItem(collectionName, id) {
+            try {
+                const docRef = doc(db, `artifacts/${appId}/public/data/${collectionName}`, id);
+                await deleteDoc(docRef);
+                showToast('Registro eliminado exitosamente', 'success');
+            } catch (error) {
+                console.error("Error eliminando registro:", error);
+                showToast('Error al eliminar el registro', 'error');
+            }
+        }
+        
+        // --- Importación de Estudiantes ---
+        function openImportModal() {
+            const body = `
+                <p class="mb-4 text-gray-600 dark:text-gray-300">Sube un archivo .xlsx o .csv con las siguientes columnas:</p>
+                <ul class="list-disc list-inside mb-4 p-4 bg-gray-50 dark:bg-gray-700 rounded-lg">
+                    <li><strong>name</strong> (Nombre Completo)</li>
+                    <li><strong>email</strong> (Correo Electrónico)</li>
+                    <li><strong>cedula</strong> (Cédula/ID)</li>
+                    <li><strong>courseName</strong> (Nombre exacto del curso, ej: "Informática")</li>
+                </ul>
+                <input type="file" id="import-file-input" accept=".xlsx, .csv" class="w-full p-2 border border-gray-300 rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-gray-300">
+                <div id="import-loader" class="hidden mt-4 text-center">
+                    <p>Procesando archivo, por favor espera...</p>
+                </div>
+            `;
+            renderModal(
+                'Importar Estudiantes',
+                body,
+                handleFileImport,
+                'Importar'
+            );
+            
+            document.getElementById('import-file-input').addEventListener('change', (e) => {
+                document.getElementById('modal-confirm-button').disabled = !e.target.files.length;
+            });
+            document.getElementById('modal-confirm-button').disabled = true;
+        }
+
+        async function handleFileImport() {
+            const fileInput = document.getElementById('import-file-input');
+            const file = fileInput.files[0];
+            if (!file) return;
+
+            document.getElementById('import-loader').classList.remove('hidden');
+            document.getElementById('modal-confirm-button').disabled = true;
+            document.getElementById('modal-cancel-button').disabled = true;
+
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                const data = e.target.result;
+                const workbook = XLSX.read(data, { type: 'binary' });
+                const sheetName = workbook.SheetNames[0];
+                const sheet = workbook.Sheets[sheetName];
+                const studentsData = XLSX.utils.sheet_to_json(sheet, { raw: true });
+                
+                try {
+                    // Mapear nombres de cursos a IDs
+                    const coursesSnapshot = await getDocs(collection(db, `artifacts/${appId}/public/data/courses`));
+                    const courseMap = new Map();
+                    coursesSnapshot.docs.forEach(doc => {
+                        courseMap.set(doc.data().name.toLowerCase(), doc.id);
+                    });
+                    
+                    const batch = writeBatch(db);
+                    let importedCount = 0;
+                    
+                    studentsData.forEach(student => {
+                        const courseId = courseMap.get(student.courseName?.toLowerCase());
+                        if (student.name && student.email && courseId) {
+                            const studentRef = doc(collection(db, `artifacts/${appId}/public/data/students`));
+                            batch.set(studentRef, {
+                                name: student.name,
+                                email: student.email,
+                                cedula: student.cedula || '',
+                                courseId: courseId
+                            });
+                            importedCount++;
+                        } else {
+                            console.warn("Saltando fila por datos incompletos o curso no encontrado:", student);
+                        }
+                    });
+
+                    await batch.commit();
+                    showToast(`${importedCount} estudiantes importados exitosamente.`, 'success');
+                    closeModal();
+                } catch (error) {
+                    console.error("Error en la importación:", error);
+                    showToast('Error durante la importación masiva.', 'error');
+                    document.getElementById('import-loader').classList.add('hidden');
+                    document.getElementById('modal-confirm-button').disabled = false;
+                    document.getElementById('modal-cancel-button').disabled = false;
+                }
+            };
+            reader.readAsBinaryString(file);
+        }
+
+        // === PÁGINA: REGISTRAR ASISTENTE ===
+
+        function initRegisterAttendeePage() {
+            // Cargar eventos en el select
+            const eventSelect = document.getElementById('event-select');
+            eventSelect.innerHTML = '<option value="">Cargando eventos...</option>';
+            getDocs(collection(db, `artifacts/${appId}/public/data/events`)).then(snapshot => {
+                eventSelect.innerHTML = '<option value="">Selecciona un evento</option>';
+                snapshot.docs.forEach(doc => {
+                    const event = { id: doc.id, ...doc.data() };
+                    eventSelect.innerHTML += `<option value="${event.id}">${event.name} (${event.date})</option>`;
+                });
+            });
+
+            // Lógica de navegación por pasos
+            document.getElementById('btn-next-step-2').addEventListener('click', () => {
+                if (eventSelect.value) {
+                    globalState.selectedEvent = eventSelect.value;
+                    document.getElementById('step-1-event').classList.add('hidden');
+                    document.getElementById('step-2-student').classList.remove('hidden');
+                } else {
+                    showToast('Por favor, selecciona un evento.', 'error');
+                }
+            });
+            
+            document.getElementById('btn-prev-step-1').addEventListener('click', () => {
+                document.getElementById('step-2-student').classList.add('hidden');
+                document.getElementById('step-1-event').classList.remove('hidden');
+            });
+
+            document.getElementById('btn-next-step-3').addEventListener('click', () => {
+                document.getElementById('step-2-student').classList.add('hidden');
+                document.getElementById('step-3-guests').classList.remove('hidden');
+                document.getElementById('selected-student-name').textContent = globalState.selectedStudent.name;
+            });
+            
+            document.getElementById('btn-prev-step-2').addEventListener('click', () => {
+                document.getElementById('step-3-guests').classList.add('hidden');
+                document.getElementById('step-2-student').classList.remove('hidden');
+            });
+            
+            document.getElementById('btn-register-another').addEventListener('click', () => {
+                // Reiniciar el formulario
+                globalState.selectedEvent = null;
+                globalState.selectedStudent = null;
+                document.getElementById('step-4-qr').classList.add('hidden');
+                document.getElementById('step-1-event').classList.remove('hidden');
+                eventSelect.value = "";
+                document.getElementById('student-search').value = "";
+                document.getElementById('student-search-results').innerHTML = "";
+                document.getElementById('btn-next-step-3').disabled = true;
+                document.getElementById('guests-container').innerHTML = "";
+                document.getElementById('qr-code-container').innerHTML = "";
+            });
+
+            // Búsqueda de estudiantes
+            document.getElementById('student-search').addEventListener('keyup', handleStudentSearch);
+            
+            // Abrir modal de nuevo estudiante
+            document.getElementById('btn-show-new-student-form').addEventListener('click', () => {
+                openCrudModal(crudConfig.students, {});
+                // Sobrescribir el botón de confirmar del modal para que no cierre todo
+                document.getElementById('modal-confirm-button').onclick = async () => {
+                    await saveCrudItem(crudConfig.students);
+                    // No cerramos el modal, solo limpiamos el formulario
+                };
+            });
+            
+            // Añadir invitado
+            document.getElementById('btn-add-guest').addEventListener('click', addGuestInput);
+            
+            // Finalizar registro
+            document.getElementById('btn-finish-registration').addEventListener('click', finishRegistration);
+        }
+        
+        async function handleStudentSearch(e) {
+            const searchTerm = e.target.value.toLowerCase();
+            const resultsContainer = document.getElementById('student-search-results');
+            
+            if (searchTerm.length < 3) {
+                resultsContainer.innerHTML = '';
+                return;
+            }
+
+            // Cargar todos los estudiantes si no están en el estado
+            if (globalState.students.length === 0) {
+                 const studentsSnapshot = await getDocs(collection(db, `artifacts/${appId}/public/data/students`));
+                 globalState.students = studentsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+            }
+
+            // Filtrar
+            const results = globalState.students.filter(s => 
+                s.name.toLowerCase().includes(searchTerm) ||
+                s.email.toLowerCase().includes(searchTerm) ||
+                (s.cedula && s.cedula.toLowerCase().includes(searchTerm))
+            );
+
+            resultsContainer.innerHTML = '';
+            if (results.length > 0) {
+                results.forEach(student => {
+                    const div = document.createElement('div');
+                    div.className = 'p-3 border-b border-gray-100 dark:border-gray-700 cursor-pointer hover:bg-indigo-50 dark:hover:bg-gray-700';
+                    div.textContent = `${student.name} (${student.email})`;
+                    div.onclick = () => selectStudent(student);
+                    resultsContainer.appendChild(div);
+                });
+            } else {
+                resultsContainer.innerHTML = '<p class="p-3 text-gray-500">No se encontraron estudiantes.</p>';
+            }
+        }
+        
+        function selectStudent(student) {
+            globalState.selectedStudent = student;
+            document.getElementById('student-search').value = student.name;
+            document.getElementById('student-search-results').innerHTML = '';
+            document.getElementById('btn-next-step-3').disabled = false;
+        }
+
+        function addGuestInput() {
+            const container = document.getElementById('guests-container');
+            const guestId = container.children.length + 1;
+            const div = document.createElement('div');
+            div.className = 'flex items-center space-x-2';
+            div.innerHTML = `
+                <input type="text" class="guest-input w-full p-2 border border-gray-300 rounded-lg shadow-sm dark:bg-gray-700 dark:border-gray-600 dark:text-white" placeholder="Nombre del Acompañante ${guestId}">
+                <button class="btn-remove-guest text-red-500 hover:text-red-700 p-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                </button>
+            `;
+            div.querySelector('.btn-remove-guest').onclick = () => div.remove();
+            container.appendChild(div);
+        }
+
+        async function finishRegistration() {
+            if (!globalState.selectedEvent || !globalState.selectedStudent) {
+                showToast('Error: Faltan datos del evento o estudiante.', 'error');
+                return;
+            }
+
+            const guestInputs = document.querySelectorAll('.guest-input');
+            const guests = Array.from(guestInputs).map(input => input.value).filter(name => name.trim() !== '');
+
+            try {
+                // Crear el ID único para el QR
+                const qrId = `qr_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
+                
+                // Guardar la inscripción
+                const attendeeRef = await addDoc(collection(db, `artifacts/${appId}/public/data/attendees`), {
+                    eventId: globalState.selectedEvent,
+                    studentId: globalState.selectedStudent.id,
+                    studentName: globalState.selectedStudent.name,
+                    guests: guests,
+                    qrId: qrId,
+                    isCheckedIn: false,
+                    registrationTime: serverTimestamp()
+                });
+                
+                // Generar QR
+                document.getElementById('step-3-guests').classList.add('hidden');
+                document.getElementById('step-4-qr').classList.remove('hidden');
+                document.getElementById('qr-student-name').textContent = globalState.selectedStudent.name;
+                
+                const qrContainer = document.getElementById('qr-code-container');
+                qrContainer.innerHTML = ''; // Limpiar QR anterior
+                new QRCode(qrContainer, {
+                    text: qrId, // El QR solo contiene el ID único
+                    width: 240,
+                    height: 240,
+                    colorDark : "#000000",
+                    colorLight : "#ffffff",
+                    correctLevel : QRCode.CorrectLevel.H
+                });
+                
+                // Configurar botón de descarga
+                document.getElementById('btn-download-qr').onclick = () => {
+                    const canvas = qrContainer.querySelector('canvas');
+                    const img = qrContainer.querySelector('img');
+                    const dataUrl = canvas ? canvas.toDataURL('image/png') : img.src;
+                    
+                    const link = document.createElement('a');
+                    link.download = `${globalState.selectedStudent.name.replace(/\s+/g, '_')}_QR.png`;
+                    link.href = dataUrl;
+                    link.click();
+                };
+
+            } catch (error) {
+                console.error("Error al finalizar inscripción:", error);
+                showToast('No se pudo guardar la inscripción.', 'error');
+            }
+        }
+        
+        // === PÁGINA: ESCANEAR QR ===
+        
+        function initScanPage() {
+            document.getElementById('btn-start-scan').addEventListener('click', startScanner);
+        }
+        
+        // **FUNCIÓN DEL ESCÁNER CORREGIDA**
+        function startScanner() {
+            const scannerRegion = document.getElementById('qr-scanner-region');
+            const instructions = document.getElementById('scan-instructions');
+            scannerRegion.innerHTML = ''; // Limpiar
+            instructions.textContent = 'Solicitando cámara...';
+            
+            // Ocultar botón de inicio
+            document.getElementById('btn-start-scan').classList.add('hidden');
+
+            // Crear nueva instancia del escáner CADA VEZ
+            if (globalState.qrScannerInstance) {
+                globalState.qrScannerInstance.clear();
+            }
+            globalState.qrScannerInstance = new Html5Qrcode("qr-scanner-region");
+            
+            // **CAMBIO:** Configuración simplificada. Se elimina 'qrbox'.
+            const config = { 
+                fps: 10
+            };
+
+            // Pedir cámara trasera (environment)
+            globalState.qrScannerInstance.start(
+                { facingMode: "environment" }, // Pedir cámara trasera
+                config, 
+                (decodedText, decodedResult) => {
+                    handleQrScanSuccess(decodedText);
+                }, 
+                (errorMessage) => {
+                    // Ignorar errores comunes de "no QR found"
+                }
+            ).catch(err => {
+                console.warn("Fallo al pedir 'environment' camera, intentando default:", err);
+                // Si falla (ej. en un PC), intentar con la cámara por defecto
+                globalState.qrScannerInstance.start(
+                    undefined, // Dejar que la librería elija
+                    config, 
+                    (decodedText, decodedResult) => {
+                        handleQrScanSuccess(decodedText);
+                    }, 
+                    (errorMessage) => {
+                        // Ignorar
+                    }
+                ).catch(err2 => {
+                    console.error("Error al iniciar scanner:", err2);
+                    instructions.textContent = 'Error al iniciar la cámara. Asegúrese de dar permisos.';
+                    document.getElementById('btn-start-scan').classList.remove('hidden');
+                });
+            });
+        }
+        
+        async function handleQrScanSuccess(qrId) {
+            // **CAMBIO:** Añadido log de depuración
+            console.log("QR Detectado:", qrId);
+            
+            // Pausar el escáner para evitar escaneos múltiples
+            if (globalState.qrScannerInstance) {
+                globalState.qrScannerInstance.pause();
+            }
+            
+            try {
+                // 1. Buscar el asistente por qrId
+                const q = query(collection(db, `artifacts/${appId}/public/data/attendees`), where("qrId", "==", qrId));
+                const querySnapshot = await getDocs(q);
+
+                if (querySnapshot.empty) {
+                    // QR no encontrado
+                    showScanResult('ACCESO DENEGADO', 'QR No Válido', 'Este código QR no está registrado en el sistema.', 'error');
+                    return;
+                }
+                
+                const attendeeDoc = querySnapshot.docs[0];
+                const attendeeData = attendeeDoc.data();
+                
+                // 2. Verificar si ya hizo check-in
+                if (attendeeData.isCheckedIn) {
+                    showScanResult(
+                        'ACCESO DENEGADO', 
+                        attendeeData.studentName, 
+                        `Este ticket ya fue escaneado el ${new Date(attendeeData.checkInTime.seconds * 1000).toLocaleString()}`, 
+                        'error'
+                    );
+                    return;
+                }
+                
+                // 3. Registrar el check-in
+                await updateDoc(doc(db, `artifacts/${appId}/public/data/attendees`, attendeeDoc.id), {
+                    isCheckedIn: true,
+                    checkInTime: serverTimestamp()
+                });
+                
+                // Mostrar éxito
+                showScanResult(
+                    'ACCESO CONCEDIDO', 
+                    attendeeData.studentName, 
+                    `+ ${attendeeData.guests.length} Acompañante(s)`, 
+                    'success'
+                );
+                
+            } catch (error) {
+                console.error("Error al procesar QR:", error);
+                showScanResult('ERROR', 'Error del Sistema', 'No se pudo procesar el QR. Intente de nuevo.', 'error');
+            }
+        }
+        
+        function showScanResult(title, name, message, type) {
+            const overlay = document.getElementById('scan-result-overlay');
+            const titleEl = document.getElementById('scan-result-title');
+            const nameEl = document.getElementById('scan-result-name');
+            const messageEl = document.getElementById('scan-result-message');
+            
+            // Establecer contenido
+            titleEl.textContent = title;
+            nameEl.textContent = name;
+            messageEl.textContent = message;
+            
+            // Aplicar estilos
+            overlay.classList.remove('success', 'error');
+            if (type === 'success') {
+                overlay.classList.add('success');
+            } else {
+                overlay.classList.add('error');
+            }
+            
+            // Mostrar overlay
+            overlay.classList.remove('hidden', 'opacity-0', 'pointer-events-none');
+            overlay.classList.add('flex');
+
+            // Reproducir sonido (beep)
+            try {
+                const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+                
+                gainNode.gain.setValueAtTime(0, audioContext.currentTime);
+                gainNode.gain.linearRampToValueAtTime(0.5, audioContext.currentTime + 0.01);
+                
+                oscillator.type = (type === 'success') ? 'sine' : 'square';
+                oscillator.frequency.setValueAtTime((type === 'success') ? 880 : 440, audioContext.currentTime); // A5 for success, A4 for error
+                
+                oscillator.start(audioContext.currentTime);
+                oscillator.stop(audioContext.currentTime + 0.2);
+                gainNode.gain.linearRampToValueAtTime(0, audioContext.currentTime + 0.2);
+            } catch (audioError) {
+                console.warn("No se pudo reproducir el sonido de escaneo:", audioError);
+            }
+
+            // Ocultar después de unos segundos y reanudar escáner
+            setTimeout(() => {
+                overlay.classList.add('opacity-0', 'pointer-events-none');
+                overlay.classList.remove('flex');
+                overlay.classList.add('hidden');
+                
+                // Reanudar escáner
+                if (globalState.qrScannerInstance) {
+                    try {
+                        globalState.qrScannerInstance.resume();
+                    } catch (resumeError) {
+                        console.warn("Error al reanudar el scanner:", resumeError);
+                        // Forzar reinicio si falla
+                        document.getElementById('btn-start-scan').classList.remove('hidden');
+                        document.getElementById('scan-instructions').textContent = 'Escaneo completado. Presione para escanear de nuevo.';
+                    }
+                }
+            }, 3000);
+        }
+
+        // === FUNCIONES DE UTILIDAD (Modal, Toast, Exportar) ===
+
+        // Renderizar Modal Genérico
+        function renderModal(title, bodyHtml, onConfirm, confirmText = 'Guardar') {
+            if (document.getElementById('modal-container')) closeModal(); // Cerrar modal anterior si existe
+            
+            const template = document.getElementById('template-modal');
+            const modalFragment = template.content.cloneNode(true);
+            document.body.appendChild(modalFragment);
+
+            document.getElementById('modal-title').textContent = title;
+            document.getElementById('modal-body').innerHTML = bodyHtml;
+            document.getElementById('modal-confirm-button').textContent = confirmText;
+            
+            // Animación de entrada
+            setTimeout(() => {
+                document.getElementById('modal-backdrop').classList.add('opacity-100');
+                const modalContent = document.getElementById('modal-content');
+                modalContent.classList.add('scale-100', 'opacity-100');
+                modalContent.classList.remove('scale-95', 'opacity-0');
+            }, 10);
+
+            // Eventos
+            document.getElementById('modal-confirm-button').onclick = onConfirm;
+            document.getElementById('modal-close-button').onclick = closeModal;
+            document.getElementById('modal-cancel-button').onclick = closeModal;
+            document.getElementById('modal-backdrop').onclick = closeModal;
+        }
+
+        // Cerrar Modal
+        function closeModal() {
+            const backdrop = document.getElementById('modal-backdrop');
+            const modalContainer = document.getElementById('modal-container');
+            const modalContent = document.getElementById('modal-content');
+
+            if (modalContent) {
+                modalContent.classList.remove('scale-100', 'opacity-100');
+                modalContent.classList.add('scale-95', 'opacity-0');
+            }
+            if (backdrop) {
+                backdrop.classList.remove('opacity-100');
+            }
+            
+            setTimeout(() => {
+                if (modalContainer) modalContainer.remove();
+                if (backdrop) backdrop.remove();
+            }, 300);
+        }
+        
+        // Modal de Confirmación
+        function openConfirmModal(title, message, onConfirm) {
+            renderModal(
+                title,
+                `<p class="text-gray-600 dark:text-gray-300">${message}</p>`,
+                () => {
+                    onConfirm();
+                    closeModal();
+                },
+                'Confirmar'
+            );
+        }
+
+        // Mostrar Toast (notificación)
+        function showToast(message, type = 'info') {
+            const toast = document.getElementById('toast-notification');
+            const messageEl = document.getElementById('toast-message');
+
+            messageEl.textContent = message;
+            
+            // Resetear clases
+            toast.classList.remove('bg-green-600', 'bg-red-600', 'bg-blue-600', 'translate-y-10', 'opacity-0');
+            
+            if (type === 'success') {
+                toast.classList.add('bg-green-600');
+            } else if (type === 'error') {
+                toast.classList.add('bg-red-600');
+            } else {
+                toast.classList.add('bg-blue-600');
+            }
+            
+            // Animación de entrada
+            toast.classList.remove('opacity-0', 'translate-y-10');
+            
+            // Ocultar después de 3 segundos
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-10');
+            }, 3000);
+        }
+        
+        // Exportar a CSV (Función de utilidad que se puede llamar desde cualquier página)
+        async function exportAttendeesToCSV(eventId, eventName) {
+            try {
+                const q = query(collection(db, `artifacts/${appId}/public/data/attendees`), where("eventId", "==", eventId));
+                const snapshot = await getDocs(q);
+                
+                if (snapshot.empty) {
+                    showToast('No hay asistentes inscritos para este evento.', 'info');
+                    return;
+                }
+                
+                let csvContent = "data:text/csv;charset=utf-8,";
+                csvContent += "Estudiante,Email,Cedula,Invitados,Check-In,Fecha Check-In\n";
+                
+                // Cargar todos los estudiantes para obtener email y cédula
+                if (globalState.students.length === 0) {
+                     const studentsSnapshot = await getDocs(collection(db, `artifacts/${appId}/public/data/students`));
+                     globalState.students = studentsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                }
+                const studentMap = new Map(globalState.students.map(s => [s.id, s]));
+
+                snapshot.docs.forEach(doc => {
+                    const data = doc.data();
+                    const student = studentMap.get(data.studentId);
+                    
+                    const studentName = `"${data.studentName}"`;
+                    const email = `"${student ? student.email : 'N/A'}"`;
+                    const cedula = `"${student ? student.cedula : 'N/A'}"`;
+                    const guests = data.guests.length;
+                    const isCheckedIn = data.isCheckedIn ? "Si" : "No";
+                    const checkInTime = data.checkInTime ? `"${new Date(data.checkInTime.seconds * 1000).toLocaleString()}"` : "N/A";
+                    
+                    csvContent += [studentName, email, cedula, guests, isCheckedIn, checkInTime].join(",") + "\n";
+                });
+                
+                const encodedUri = encodeURI(csvContent);
+                const link = document.createElement("a");
+                link.setAttribute("href", encodedUri);
+                link.setAttribute("download", `Asistentes_${eventName.replace(/\s+/g, '_')}.csv`);
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                
+            } catch (error) {
+                console.error("Error al exportar a CSV:", error);
+                showToast('Error al generar el reporte.', 'error');
+            }
+        }
+        
+    </script>
+
+</body>
+</html>
